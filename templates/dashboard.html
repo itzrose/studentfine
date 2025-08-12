@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Dashboard - {{ student.name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script>
+    async function payNow(studentId, itemId, amountBtn) {
+      const confirmPay = confirm("Pay ₹" + amountBtn + " for this item?");
+      if (!confirmPay) return;
+      try {
+        const resp = await fetch("/pay", {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify({student_id: studentId, item_id: itemId, amount: amountBtn})
+        });
+        const data = await resp.json();
+        if (data.success) {
+          alert("Payment successful!");
+          location.reload();
+        } else {
+          alert("Payment failed: " + data.msg);
+        }
+      } catch (e) {
+        alert("Network error");
+      }
+    }
+
+    async function refreshFine(itemId, btnId, fineSpanId) {
+      const res = await fetch('/item_fine/' + itemId);
+      const j = await res.json();
+      if (j.ok) {
+        document.getElementById(fineSpanId).innerText = "₹" + j.fine;
+        document.getElementById(btnId).dataset.amount = j.fine;
+      } else {
+        alert("Could not fetch fine");
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h2>Welcome, {{ student.name }} ({{ student.student_id }})</h2>
+      <a class="btn small" href="{{ url_for('index') }}">Logout</a>
+    </header>
+
+    <section class="card">
+      <h3>Your Borrowed Items & Fines</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Due Date</th>
+            <th>Overdue Days</th>
+            <th>Fine</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for it in items %}
+          <tr>
+            <td>{{ it.title }}</td>
+            <td>{{ it.due_date }}</td>
+            <td>{{ it.overdue_days }}</td>
+            <td id="fine-{{ it.id }}">{{ "₹" ~ it.fine }}</td>
+            <td>
+              {% if it.fine_paid %}
+                <span class="paid">Paid</span>
+              {% elif it.fine == 0 %}
+                <span class="ok">No Fine</span>
+              {% else %}
+                <button class="btn small" onclick="payNow('{{ student.student_id }}','{{ it.id }}', { itfine })">Pay ₹{{ it.fine }}</button>
+                <button class="btn ghost small" onclick="refreshFine('{{ it.id }}', '', 'fine-{{ it.id }}')">Refresh</button>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+
+      <div class="summary">
+        <strong>Total Outstanding Fine:</strong> ₹{{ total_fine }}
+      </div>
+    </section>
+  </div>
+</body>
+</html>
